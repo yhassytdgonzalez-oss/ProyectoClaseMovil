@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Switch } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, Switch, ActivityIndicator } from 'react-native';
 import { Gasto, FiltroCategoria, Categoria } from '../utils/types/gastos';
 
 const GASTOS_INICIALES: Gasto[] = [
@@ -21,7 +21,6 @@ const FILTROS: { label: string; value: FiltroCategoria }[] = [
   { label: 'Estudio', value: 'estudio' },
 ];
 
-// Orden de categorías para resolver empates (según el orden de los filtros)
 const ORDEN_CATEGORIAS: Categoria[] = ['comida', 'transporte', 'ocio', 'estudio'];
 
 const COLORES_CATEGORIA: Record<Categoria, string> = {
@@ -36,6 +35,32 @@ export default function MisGastosScreen() {
   const [presupuesto, setPresupuesto] = useState<number>(1500.00);
   const [filtroCategoria, setFiltroCategoria] = useState<FiltroCategoria>('todas');
   const [soloPendientes, setSoloPendientes] = useState<boolean>(false);
+
+  // NUEVOS ESTADOS
+  const [cargando, setCargando] = useState<boolean>(true);
+  // Guarda el gasto eliminado junto con su índice original en el arreglo completo
+  const [gastoEliminado, setGastoEliminado] = useState<{ gasto: Gasto, index: number } | null>(null);
+
+  // 1. Carga simulada: se ejecuta UNA SOLA VEZ
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCargando(false);
+    }, 1500);
+
+    // Función de limpieza
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Temporizador para el aviso de "Deshacer"
+  useEffect(() => {
+    if (!gastoEliminado) return;
+
+    const timer = setTimeout(() => {
+      setGastoEliminado(null);
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [gastoEliminado]);
 
   const disminuirPresupuesto = () => {
     setPresupuesto((prev) => (prev - 100 < 500 ? 500 : prev - 100));
@@ -54,7 +79,32 @@ export default function MisGastosScreen() {
   };
 
   const eliminarGasto = (id: string) => {
+    const indexOriginal = gastos.findIndex(g => g.id === id);
+    if (indexOriginal === -1) return;
+
+    const gastoBorrado = gastos[indexOriginal];
+    
+    // Guardamos el gasto y su posición
+    setGastoEliminado({ gasto: gastoBorrado, index: indexOriginal });
+    
+    // Lo quitamos del estado
     setGastos((prevGastos) => prevGastos.filter((gasto) => gasto.id !== id));
+  };
+
+  // Función para deshacer
+  const deshacerEliminacion = () => {
+    if (!gastoEliminado) return;
+
+    setGastos((prevGastos) => {
+      // Creamos una copia del arreglo para no mutar el estado original
+      const nuevoArreglo = [...prevGastos];
+      // Insertamos el gasto en la posición exacta donde estaba
+      nuevoArreglo.splice(gastoEliminado.index, 0, gastoEliminado.gasto);
+      return nuevoArreglo;
+    });
+
+    // Ocultamos el aviso inmediatamente
+    setGastoEliminado(null);
   };
 
   const gastosFiltrados = useMemo(() => {
@@ -87,11 +137,7 @@ export default function MisGastosScreen() {
 
     const excedio = totalGastado > presupuesto ? totalGastado - presupuesto : 0;
 
-    return { 
-      porcentajeUsado: porcentaje, 
-      colorBarra: color,
-      excedente: excedio
-    };
+    return { porcentajeUsado: porcentaje, colorBarra: color, excedente: excedio };
   }, [totalGastado, presupuesto]);
 
   const categoriaMayorGasto = useMemo(() => {
@@ -124,11 +170,20 @@ export default function MisGastosScreen() {
     }
   };
 
+  // Si está cargando, mostramos el indicador
+  if (cargando) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.cargandoTexto}>Cargando gastos…</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Mis gastos de la semana</Text>
       
-      {/* TARJETA DE RESUMEN */}
       <View style={styles.resumenCard}>
         <View style={styles.resumenRow}>
           <Text style={styles.textoResumen}>Presupuesto: ${presupuesto.toFixed(2)}</Text>
@@ -160,15 +215,11 @@ export default function MisGastosScreen() {
           Presupuesto usado: {porcentajeUsado.toFixed(1)}%
         </Text>
         
-        {/* Barra de progreso */}
         <View style={styles.barraFondo}>
           <View 
             style={[
               styles.barraProgreso, 
-              { 
-                width: `${Math.min(porcentajeUsado, 100)}%`, // Nunca más ancha que la tarjeta
-                backgroundColor: colorBarra 
-              }
+              { width: `${Math.min(porcentajeUsado, 100)}%`, backgroundColor: colorBarra }
             ]} 
           />
         </View>
@@ -184,7 +235,6 @@ export default function MisGastosScreen() {
         </Text>
       </View>
 
-      {/* FILTROS CON PRESSABLE */}
       <View style={styles.filtrosContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {FILTROS.map((filtro) => {
@@ -259,12 +309,26 @@ export default function MisGastosScreen() {
           ))
         )}
       </ScrollView>
+
+      {/* AVISO DE DESHACER */}
+      {gastoEliminado && (
+        <View style={styles.undoBanner}>
+          <Text style={styles.undoTexto} numberOfLines={1}>
+            Se eliminó «{gastoEliminado.gasto.descripcion}».
+          </Text>
+          <Pressable onPress={deshacerEliminacion} style={styles.undoBoton}>
+            <Text style={styles.undoBotonTexto}>Deshacer</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: '#f5f5f5', paddingTop: 50 },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#f5f5f5' },
+  cargandoTexto: { marginTop: 15, fontSize: 16, color: '#666', fontWeight: '500' },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 15 },
   resumenCard: { backgroundColor: '#fff', padding: 15, borderRadius: 10, elevation: 3, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, marginBottom: 15 },
   resumenRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
@@ -307,4 +371,8 @@ const styles = StyleSheet.create({
   botonEliminar: { borderColor: '#dc3545', backgroundColor: '#fff' },
   botonAccionTexto: { color: '#007AFF', fontWeight: '600' },
   botonEliminarTexto: { color: '#dc3545', fontWeight: '600' },
+  undoBanner: { position: 'absolute', bottom: 20, left: 20, right: 20, backgroundColor: '#333', borderRadius: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 12, elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4 },
+  undoTexto: { color: '#fff', fontSize: 14, flex: 1, marginRight: 10 },
+  undoBoton: { paddingVertical: 5, paddingHorizontal: 10 },
+  undoBotonTexto: { color: '#81b0ff', fontWeight: 'bold', fontSize: 14 },
 });
