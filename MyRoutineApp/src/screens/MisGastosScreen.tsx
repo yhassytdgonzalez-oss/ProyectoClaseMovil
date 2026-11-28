@@ -1,5 +1,6 @@
+// src/screens/MisGastosScreen.tsx
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Switch } from 'react-native';
 import { Gasto, FiltroCategoria, Categoria } from '../utils/types/gastos';
 
 const GASTOS_INICIALES: Gasto[] = [
@@ -13,7 +14,6 @@ const GASTOS_INICIALES: Gasto[] = [
   { id: '8', descripcion: 'Suscripción de música', categoria: 'ocio', monto: 99.00, pagado: true },
 ];
 
-// Arreglo para generar los filtros
 const FILTROS: { label: string; value: FiltroCategoria }[] = [
   { label: 'Todas', value: 'todas' },
   { label: 'Comida', value: 'comida' },
@@ -22,7 +22,6 @@ const FILTROS: { label: string; value: FiltroCategoria }[] = [
   { label: 'Estudio', value: 'estudio' },
 ];
 
-// Colores por categoría
 const COLORES_CATEGORIA: Record<Categoria, string> = {
   comida: '#FF9500',
   transporte: '#007AFF',
@@ -44,7 +43,6 @@ export default function MisGastosScreen() {
     setPresupuesto((prev) => (prev + 100 > 5000 ? 5000 : prev + 100));
   };
 
-  // Función para alternar el estado del gasto SIN MUTAR
   const alternarPagado = (id: string) => {
     setGastos((prevGastos) =>
       prevGastos.map((gasto) =>
@@ -53,11 +51,33 @@ export default function MisGastosScreen() {
     );
   };
 
+  // NUEVO: Función para eliminar un gasto con filter
+  const eliminarGasto = (id: string) => {
+    setGastos((prevGastos) => prevGastos.filter((gasto) => gasto.id !== id));
+  };
+
+  // NUEVO: Lógica combinada de filtros
+  const gastosFiltrados = gastos.filter((gasto) => {
+    const coincideCategoria = filtroCategoria === 'todas' || gasto.categoria === filtroCategoria;
+    const coincideEstado = !soloPendientes || !gasto.pagado;
+    return coincideCategoria && coincideEstado;
+  });
+
+  // NUEVO: Mensaje dinámico si la lista está vacía
+  const obtenerMensajeVacio = () => {
+    if (filtroCategoria === 'todas') {
+      return soloPendientes ? 'No hay gastos pendientes' : 'No hay gastos registrados';
+    } else {
+      return soloPendientes 
+        ? `No hay gastos de ${filtroCategoria} pendientes` 
+        : `No hay gastos de ${filtroCategoria}`;
+    }
+  };
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Mis gastos de la semana</Text>
       
-      {/* Tarjeta de resumen temporal */}
       <View style={styles.resumenCard}>
         <Text style={styles.textoResumen}>Presupuesto: ${presupuesto.toFixed(2)}</Text>
         <View style={styles.botonesPresupuesto}>
@@ -76,7 +96,6 @@ export default function MisGastosScreen() {
         </View>
       </View>
 
-      {/* Filtros generados con map */}
       <View style={styles.filtrosContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {FILTROS.map((filtro) => {
@@ -96,184 +115,278 @@ export default function MisGastosScreen() {
         </ScrollView>
       </View>
 
-      {/* Lista de gastos generada con map */}
+      {/* NUEVO: Switch combinado */}
+      <View style={styles.switchContainer}>
+        <Text style={styles.switchLabel}>Solo pendientes</Text>
+        <Switch
+          value={soloPendientes}
+          onValueChange={setSoloPendientes}
+          trackColor={{ false: '#767577', true: '#81b0ff' }}
+          thumbColor={soloPendientes ? '#007AFF' : '#f4f3f4'}
+        />
+      </View>
+
       <ScrollView style={styles.listaContainer}>
-        {gastos.map((gasto, index) => (
-          <View key={gasto.id} style={styles.gastoCard}>
-            <View style={styles.gastoHeader}>
-              <Text style={styles.gastoIndex}>{index + 1}.</Text>
-              <View style={styles.gastoInfo}>
-                <Text style={styles.gastoDescripcion}>{gasto.descripcion}</Text>
-                <View style={styles.gastoDetalles}>
-                  <Text style={[styles.gastoCategoria, { color: COLORES_CATEGORIA[gasto.categoria] }]}>
-                    {gasto.categoria.toUpperCase()}
-                  </Text>
-                  <Text style={styles.gastoMonto}>${gasto.monto.toFixed(2)}</Text>
-                  <Text style={[styles.gastoEstado, gasto.pagado ? styles.estadoPagado : styles.estadoPendiente]}>
-                    {gasto.pagado ? 'Pagado' : 'Pendiente'}
-                  </Text>
+        {/* Renderizamos la lista filtrada. Si está vacía, mostramos el mensaje */}
+        {gastosFiltrados.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>{obtenerMensajeVacio()}</Text>
+          </View>
+        ) : (
+          gastosFiltrados.map((gasto, index) => (
+            <View key={gasto.id} style={styles.gastoCard}>
+              <View style={styles.gastoHeader}>
+                <Text style={styles.gastoIndex}>{index + 1}.</Text>
+                <View style={styles.gastoInfo}>
+                  <Text style={styles.gastoDescripcion}>{gasto.descripcion}</Text>
+                  <View style={styles.gastoDetalles}>
+                    <Text style={[styles.gastoCategoria, { color: COLORES_CATEGORIA[gasto.categoria] }]}>
+                      {gasto.categoria.toUpperCase()}
+                    </Text>
+                    <Text style={styles.gastoMonto}>${gasto.monto.toFixed(2)}</Text>
+                    <Text style={[styles.gastoEstado, gasto.pagado ? styles.estadoPagado : styles.estadoPendiente]}>
+                      {gasto.pagado ? 'Pagado' : 'Pendiente'}
+                    </Text>
+                  </View>
                 </View>
               </View>
+              
+              {/* Botones de acción con Flexbox para ponerlos lado a lado */}
+              <View style={styles.accionesContainer}>
+                <Pressable 
+                  style={[styles.botonAccion, styles.botonAlternar]}
+                  onPress={() => alternarPagado(gasto.id)}
+                >
+                  <Text style={styles.botonAccionTexto}>
+                    {gasto.pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
+                  </Text>
+                </Pressable>
+                
+                <Pressable 
+                  style={[styles.botonAccion, styles.botonEliminar]}
+                  onPress={() => eliminarGasto(gasto.id)}
+                >
+                  <Text style={styles.botonEliminarTexto}>Eliminar</Text>
+                </Pressable>
+              </View>
             </View>
-            
-            <Pressable 
-              style={styles.botonAccion}
-              onPress={() => alternarPagado(gasto.id)}
-            >
-              <Text style={styles.botonAccionTexto}>
-                {gasto.pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
-              </Text>
-            </Pressable>
-          </View>
-        ))}
+          ))
+        )}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: '#f5f5f5',
-    paddingTop: 50,
+  container: 
+  { 
+    flex: 1, 
+    padding: 20, 
+    backgroundColor: '#f5f5f5', 
+    paddingTop: 50 
   },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 15,
+  title: 
+  { 
+    fontSize: 24, 
+    fontWeight: 'bold', 
+    marginBottom: 15 
   },
-  resumenCard: {
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 10,
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    marginBottom: 15,
+  resumenCard: 
+  { 
+    backgroundColor: '#fff', 
+    padding: 15, 
+    borderRadius: 10, 
+    elevation: 3, 
+    shadowColor: '#000', 
+    shadowOffset: { width: 0, height: 2 }, 
+    shadowOpacity: 0.1, 
+    shadowRadius: 4, 
+    marginBottom: 15 
   },
-  textoResumen: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 10,
+  textoResumen: 
+  { 
+    fontSize: 18, 
+    fontWeight: '600', 
+    marginBottom: 10 
   },
-  botonesPresupuesto: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  botonesPresupuesto: 
+  { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between' 
   },
-  botonAjuste: {
-    backgroundColor: '#007AFF',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 8,
-    flex: 1,
-    marginHorizontal: 5,
-    alignItems: 'center',
+  botonAjuste: 
+  { 
+    backgroundColor: '#007AFF', 
+    paddingVertical: 10, 
+    paddingHorizontal: 20, 
+    borderRadius: 8, 
+    flex: 1, 
+    marginHorizontal: 5, 
+    alignItems: 'center' 
   },
-  botonDeshabilitado: {
-    backgroundColor: '#ccc',
+  botonDeshabilitado: 
+  { 
+    backgroundColor: '#ccc' 
   },
-  textoBoton: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
+  textoBoton: 
+  { 
+    color: '#fff', 
+    fontWeight: 'bold', 
+    fontSize: 16 
   },
-  filtrosContainer: {
-    marginBottom: 15,
-    maxHeight: 40,
+  filtrosContainer: 
+  { 
+    marginBottom: 10, 
+    maxHeight: 40 
   },
-  filtroBoton: {
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#e0e0e0',
-    marginRight: 10,
+  filtroBoton: 
+  { 
+    paddingHorizontal: 15, 
+    paddingVertical: 8, 
+    borderRadius: 20, 
+    backgroundColor: '#e0e0e0', 
+    marginRight: 10 
   },
-  filtroBotonActivo: {
-    backgroundColor: '#007AFF',
+  filtroBotonActivo: 
+  { 
+    backgroundColor: '#007AFF' 
   },
-  filtroTexto: {
-    color: '#333',
-    fontWeight: '500',
+  filtroTexto: 
+  { 
+    color: '#333', 
+    fontWeight: '500' 
   },
-  filtroTextoActivo: {
-    color: '#fff',
+  filtroTextoActivo: 
+  { 
+    color: '#fff' 
   },
-  listaContainer: {
-    flex: 1,
+  switchContainer: 
+  { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    backgroundColor: '#fff', 
+    padding: 10, 
+    borderRadius: 10, 
+    marginBottom: 15 
   },
-  gastoCard: {
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 10,
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
+  switchLabel: 
+  { 
+    fontSize: 16, 
+    fontWeight: '500' 
   },
-  gastoHeader: {
-    flexDirection: 'row',
-    marginBottom: 10,
+  listaContainer: 
+  { 
+    flex: 1 
   },
-  gastoIndex: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#666',
-    marginRight: 10,
-    marginTop: 2,
+  emptyContainer: 
+  { 
+    padding: 30, 
+    alignItems: 'center', 
+    justifyContent: 'center' 
   },
-  gastoInfo: {
-    flex: 1,
+  emptyText: 
+  {
+    fontSize: 16, 
+    color: '#666', 
+    fontStyle: 'italic', 
+    textAlign: 'center' 
   },
-  gastoDescripcion: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 5,
+  gastoCard: 
+  { 
+    backgroundColor: '#fff', 
+    padding: 15, 
+    borderRadius: 10, 
+    marginBottom: 10, 
+    elevation: 2, 
+    shadowColor: '#000', 
+    shadowOffset: { width: 0, height: 1 }, 
+    shadowOpacity: 0.1, 
+    shadowRadius: 2 
   },
-  gastoDetalles: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 10,
+  gastoHeader: 
+  { 
+    flexDirection: 'row', 
+    marginBottom: 10 
   },
-  gastoCategoria: {
-    fontSize: 12,
-    fontWeight: 'bold',
+  gastoIndex: 
+  { 
+    fontSize: 16, 
+    fontWeight: 'bold', 
+    color: '#666', 
+    marginRight: 10, 
+    marginTop: 2 
   },
-  gastoMonto: {
-    fontSize: 14,
-    fontWeight: '600',
+  gastoInfo: 
+  { 
+    flex: 1 
   },
-  gastoEstado: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 5,
-    overflow: 'hidden',
+  gastoDescripcion: 
+  { 
+    fontSize: 16, 
+    fontWeight: '600', 
+    marginBottom: 5 
   },
-  estadoPagado: {
-    backgroundColor: '#d4edda',
-    color: '#155724',
+  gastoDetalles: 
+  { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    flexWrap: 'wrap', 
+    gap: 10 
   },
-  estadoPendiente: {
-    backgroundColor: '#fff3cd',
-    color: '#856404',
+  gastoCategoria: 
+  { 
+    fontSize: 12, 
+    fontWeight: 'bold' 
   },
-  botonAccion: {
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    padding: 10,
-    borderRadius: 8,
-    alignItems: 'center',
+  gastoMonto: 
+  { 
+    fontSize: 14, 
+    fontWeight: '600' 
   },
-  botonAccionTexto: {
-    color: '#007AFF',
-    fontWeight: '600',
+  gastoEstado: 
+  { 
+    fontSize: 12, 
+    fontWeight: 'bold', 
+    paddingHorizontal: 8, 
+    paddingVertical: 2, 
+    borderRadius: 5, 
+    overflow: 'hidden' 
   },
+  estadoPagado: 
+  { 
+    backgroundColor: '#d4edda', 
+    color: '#155724' 
+  },
+  estadoPendiente: 
+  { 
+    backgroundColor: '#fff3cd', 
+    color: '#856404' 
+  },
+  accionesContainer: 
+  { 
+    flexDirection: 'row', 
+    gap: 10, 
+    marginTop: 5 
+  },
+  botonAccion: 
+  { 
+    flex: 1, 
+    padding: 10, 
+    borderRadius: 8, 
+    alignItems: 'center', 
+    borderWidth: 1 
+  },
+  botonAlternar: 
+  { borderColor: '#007AFF', 
+    backgroundColor: '#fff' 
+  },
+  botonEliminar: 
+  { 
+    borderColor: '#dc3545', 
+    backgroundColor: '#fff' 
+  },
+  botonAccionTexto: 
+  { color: '#007AFF', fontWeight: '600' },
+  botonEliminarTexto: { color: '#dc3545', fontWeight: '600' },
 });
