@@ -2,9 +2,9 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialIcons } from '@expo/vector-icons';
 
-import Home from '../../screens/Home';
-import Profile from '../../screens/Profile';
-import Settings from '../../screens/Settings';
+import Home from '../screens/Home'; 
+import Profile from '../screens/Profile';
+import Settings from '../screens/Settings';
 
 const Tab = createBottomTabNavigator();
 
