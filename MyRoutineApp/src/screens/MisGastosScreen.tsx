@@ -1,8 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  View, Text, StyleSheet, Pressable, ScrollView, Switch, 
-  ActivityIndicator, TextInput 
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Switch, ActivityIndicator, TextInput } from 'react-native';
 import { Gasto, FiltroCategoria, Categoria } from '../utils/types/gastos';
 
 const GASTOS_INICIALES: Gasto[] = [
@@ -42,16 +39,13 @@ export default function MisGastosScreen() {
   const [cargando, setCargando] = useState<boolean>(true);
   const [gastoEliminado, setGastoEliminado] = useState<{ gasto: Gasto, index: number } | null>(null);
 
-  // --- ESTADOS DEL FORMULARIO ---
   const [nuevaDesc, setNuevaDesc] = useState<string>('');
   const [nuevoMonto, setNuevoMonto] = useState<string>('');
   const [nuevaCat, setNuevaCat] = useState<Categoria>('comida');
   
-  // Para saber si el usuario ya interactuó con el campo y mostrar errores
   const [descTouched, setDescTouched] = useState<boolean>(false);
   const [montoTouched, setMontoTouched] = useState<boolean>(false);
 
-  // --- EFECTOS ---
   useEffect(() => {
     const timer = setTimeout(() => setCargando(false), 1500);
     return () => clearTimeout(timer);
@@ -63,7 +57,6 @@ export default function MisGastosScreen() {
     return () => clearTimeout(timer);
   }, [gastoEliminado]);
 
-  // --- ACCIONES ---
   const disminuirPresupuesto = () => setPresupuesto((prev) => (prev - 100 < 500 ? 500 : prev - 100));
   const aumentarPresupuesto = () => setPresupuesto((prev) => (prev + 100 > 5000 ? 5000 : prev + 100));
 
@@ -90,14 +83,10 @@ export default function MisGastosScreen() {
     setGastoEliminado(null);
   };
 
-  // --- VALIDACIONES DEL FORMULARIO ---
-  
-  // Evaluar los errores en tiempo real
   const errorDesc = useMemo(() => {
     const descTrimmed = nuevaDesc.trim();
     if (descTrimmed.length < 3) return 'La descripción debe tener al menos 3 caracteres.';
     
-    // Validar duplicados sin importar mayúsculas/minúsculas
     const existeDuplicado = gastos.some(g => 
       g.categoria === nuevaCat && 
       g.descripcion.toLowerCase() === descTrimmed.toLowerCase()
@@ -108,45 +97,37 @@ export default function MisGastosScreen() {
   }, [nuevaDesc, nuevaCat, gastos]);
 
   const errorMonto = useMemo(() => {
-    // Validar que sea un número válido
     if (nuevoMonto === '' || isNaN(Number(nuevoMonto))) return 'El monto debe ser un número.';
     
     const num = Number(nuevoMonto);
     if (num <= 0) return 'El monto debe ser mayor a 0.';
     
-    // Validar máximo 2 decimales
     if (nuevoMonto.includes('.')) {
       const decimales = nuevoMonto.split('.')[1];
       if (decimales && decimales.length > 2) return 'El monto solo puede tener máximo 2 decimales.';
     }
-    
     return '';
   }, [nuevoMonto]);
 
-  // El botón se deshabilita si hay errores o si los campos están vacíos
   const formInvalido = errorDesc !== '' || errorMonto !== '' || nuevaDesc === '' || nuevoMonto === '';
 
   const agregarGasto = () => {
     if (formInvalido) return;
 
     const nuevoGasto: Gasto = {
-      // Generar un ID único usando la fecha actual y un número aleatorio
       id: `${Date.now()}-${Math.floor(Math.random() * 10000)}`,
       descripcion: nuevaDesc.trim(),
       categoria: nuevaCat,
       monto: Number(nuevoMonto),
-      pagado: false, // Se agrega como pendiente
+      pagado: false,
     };
 
-    // Agregar al inicio de la lista
     setGastos(prev => [nuevoGasto, ...prev]);
 
-    // Lógica del filtro: Si el filtro actual ocultaría el gasto, cambiamos a 'todas'
     if (filtroCategoria !== 'todas' && filtroCategoria !== nuevaCat) {
       setFiltroCategoria('todas');
     }
 
-    // Limpiar formulario
     setNuevaDesc('');
     setNuevoMonto('');
     setNuevaCat('comida');
@@ -154,7 +135,6 @@ export default function MisGastosScreen() {
     setMontoTouched(false);
   };
 
-  // --- CÁLCULOS USEMEMO ---
   const gastosFiltrados = useMemo(() => {
     return gastos.filter((gasto) => {
       const coincideCategoria = filtroCategoria === 'todas' || gasto.categoria === filtroCategoria;
@@ -166,8 +146,12 @@ export default function MisGastosScreen() {
   const totalVisible = useMemo(() => gastosFiltrados.reduce((acc, g) => acc + g.monto, 0), [gastosFiltrados]);
 
   const { totalGastado, totalPendiente } = useMemo(() => {
-    let gastado = 0; let pendiente = 0;
-    gastos.forEach(g => { gastado += g.monto; if (!g.pagado) pendiente += g.monto; });
+    let gastado = 0;
+    let pendiente = 0;
+    gastos.forEach(g => { 
+      gastado += g.monto; 
+      if (!g.pagado) pendiente += g.monto; 
+    });
     return { totalGastado: gastado, totalPendiente: pendiente };
   }, [gastos]);
 
@@ -190,7 +174,10 @@ export default function MisGastosScreen() {
     let mayorMonto = -1;
     ORDEN_CATEGORIAS.forEach(cat => {
       const monto = totalesPorCategoria[cat] || 0;
-      if (monto > mayorMonto) { mayorMonto = monto; mayorCategoria = cat; }
+      if (monto > mayorMonto) { 
+        mayorMonto = monto; 
+        mayorCategoria = cat; 
+      }
     });
     return { categoria: mayorCategoria, monto: mayorMonto === -1 ? 0 : mayorMonto };
   }, [gastos]);
@@ -213,11 +200,14 @@ export default function MisGastosScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>Mis gastos</Text>
       
-      <ScrollView style={styles.mainScroll}>
+      <ScrollView style={styles.mainScroll} keyboardShouldPersistTaps="handled">
+        
         {/* RESUMEN */}
         <View style={styles.resumenCard}>
           <View style={styles.resumenRow}>
-            <Text style={styles.textoResumen}>Presupuesto: ${presupuesto.toFixed(2)}</Text>
+            <Text style={styles.textoResumen}>
+              Presupuesto: ${presupuesto.toFixed(2)}
+            </Text>
             <View style={styles.botonesPresupuesto}>
               <Pressable style={[styles.botonAjuste, presupuesto <= 500 && styles.botonDeshabilitado]} onPress={disminuirPresupuesto} disabled={presupuesto <= 500}>
                 <Text style={styles.textoBoton}>−100</Text>
@@ -227,16 +217,31 @@ export default function MisGastosScreen() {
               </Pressable>
             </View>
           </View>
-          <Text style={styles.totalTexto}>Total: ${totalGastado.toFixed(2)} | Pendiente: ${totalPendiente.toFixed(2)} | Visible: ${totalVisible.toFixed(2)}</Text>
-          <Text style={styles.porcentajeTexto}>Presupuesto usado: {porcentajeUsado.toFixed(1)}%</Text>
+          
+          <Text style={styles.totalTexto}>
+            Total: ${totalGastado.toFixed(2)} | Pendiente: ${totalPendiente.toFixed(2)} | Visible: ${totalVisible.toFixed(2)}
+          </Text>
+          
+          <Text style={styles.porcentajeTexto}>
+            Presupuesto usado: {porcentajeUsado.toFixed(1)}%
+          </Text>
+          
           <View style={styles.barraFondo}>
             <View style={[styles.barraProgreso, { width: `${Math.min(porcentajeUsado, 100)}%`, backgroundColor: colorBarra }]} />
           </View>
-          {excedente > 0 && <Text style={styles.excedenteTexto}>Excedió el presupuesto por ${excedente.toFixed(2)}</Text>}
-          <Text style={styles.mayorGastoTexto}>Mayor gasto: {categoriaMayorGasto.categoria} (${categoriaMayorGasto.monto.toFixed(2)})</Text>
+          
+          {excedente > 0 && (
+            <Text style={styles.excedenteTexto}>
+              Excedió el presupuesto por ${excedente.toFixed(2)}
+            </Text>
+          )}
+          
+          <Text style={styles.mayorGastoTexto}>
+            Mayor gasto: {categoriaMayorGasto.categoria} (${categoriaMayorGasto.monto.toFixed(2)})
+          </Text>
         </View>
 
-        {/* FORMULARIO DE AGREGAR GASTO */}
+        {/* FORMULARIO */}
         <View style={styles.formCard}>
           <Text style={styles.formTitle}>Agregar nuevo gasto</Text>
           
@@ -247,7 +252,9 @@ export default function MisGastosScreen() {
             onChangeText={(txt) => { setNuevaDesc(txt); setDescTouched(true); }}
             onBlur={() => setDescTouched(true)}
           />
-          {descTouched && errorDesc !== '' && <Text style={styles.errorText}>{errorDesc}</Text>}
+          {descTouched && errorDesc !== '' && (
+            <Text style={styles.errorText}>{errorDesc}</Text>
+          )}
 
           <TextInput
             style={styles.input}
@@ -257,7 +264,9 @@ export default function MisGastosScreen() {
             onBlur={() => setMontoTouched(true)}
             keyboardType="numeric"
           />
-          {montoTouched && errorMonto !== '' && <Text style={styles.errorText}>{errorMonto}</Text>}
+          {montoTouched && errorMonto !== '' && (
+            <Text style={styles.errorText}>{errorMonto}</Text>
+          )}
 
           <Text style={styles.label}>Categoría:</Text>
           <View style={styles.categoriasForm}>
@@ -300,9 +309,11 @@ export default function MisGastosScreen() {
           <Switch value={soloPendientes} onValueChange={setSoloPendientes} />
         </View>
 
-        {/* LISTA */}
+        {/* LISTA DE GASTOS */}
         {gastosFiltrados.length === 0 ? (
-          <View style={styles.emptyContainer}><Text style={styles.emptyText}>{obtenerMensajeVacio()}</Text></View>
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>{obtenerMensajeVacio()}</Text>
+          </View>
         ) : (
           gastosFiltrados.map((gasto, index) => (
             <View key={gasto.id} style={styles.gastoCard}>
@@ -310,14 +321,20 @@ export default function MisGastosScreen() {
                 <Text style={styles.gastoIndex}>{index + 1}.</Text>
                 <View style={styles.gastoInfo}>
                   <Text style={styles.gastoDescripcion}>{gasto.descripcion}</Text>
-                  <Text style={[styles.gastoCategoria, { color: COLORES_CATEGORIA[gasto.categoria] }]}>{gasto.categoria.toUpperCase()}</Text>
+                  <Text style={[styles.gastoCategoria, { color: COLORES_CATEGORIA[gasto.categoria] }]}>
+                    {gasto.categoria.toUpperCase()}
+                  </Text>
                   <Text style={styles.gastoMonto}>${gasto.monto.toFixed(2)}</Text>
-                  <Text style={[styles.gastoEstado, gasto.pagado ? styles.estadoPagado : styles.estadoPendiente]}>{gasto.pagado ? 'Pagado' : 'Pendiente'}</Text>
+                  <Text style={[styles.gastoEstado, gasto.pagado ? styles.estadoPagado : styles.estadoPendiente]}>
+                    {gasto.pagado ? 'Pagado' : 'Pendiente'}
+                  </Text>
                 </View>
               </View>
               <View style={styles.accionesContainer}>
                 <Pressable style={[styles.botonAccion, styles.botonAlternar]} onPress={() => alternarPagado(gasto.id)}>
-                  <Text style={styles.botonAccionTexto}>{gasto.pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}</Text>
+                  <Text style={styles.botonAccionTexto}>
+                    {gasto.pagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
+                  </Text>
                 </Pressable>
                 <Pressable style={[styles.botonAccion, styles.botonEliminar]} onPress={() => eliminarGasto(gasto.id)}>
                   <Text style={styles.botonEliminarTexto}>Eliminar</Text>
@@ -326,13 +343,15 @@ export default function MisGastosScreen() {
             </View>
           ))
         )}
-        <View style={{ height: 80 }} /> {/* Espacio para que el banner de deshacer no tape el último gasto */}
+        <View style={{ height: 80 }} />
       </ScrollView>
 
       {/* BANNER DESHACER */}
       {gastoEliminado && (
         <View style={styles.undoBanner}>
-          <Text style={styles.undoTexto} numberOfLines={1}>Se eliminó «{gastoEliminado.gasto.descripcion}».</Text>
+          <Text style={styles.undoTexto} numberOfLines={1}>
+            Se eliminó «{gastoEliminado.gasto.descripcion}».
+          </Text>
           <Pressable onPress={deshacerEliminacion} style={styles.undoBoton}>
             <Text style={styles.undoBotonTexto}>Deshacer</Text>
           </Pressable>
@@ -361,7 +380,6 @@ const styles = StyleSheet.create({
   barraProgreso: { height: '100%', borderRadius: 6 },
   excedenteTexto: { color: '#dc3545', fontWeight: 'bold', fontSize: 14, marginBottom: 5 },
   mayorGastoTexto: { fontSize: 13, fontStyle: 'italic', color: '#555', marginTop: 5 },
-  // Formulario
   formCard: { backgroundColor: '#fff', padding: 15, borderRadius: 10, marginBottom: 15, elevation: 2 },
   formTitle: { fontSize: 16, fontWeight: 'bold', marginBottom: 10 },
   input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10, marginBottom: 5, backgroundColor: '#fafafa' },
@@ -373,7 +391,6 @@ const styles = StyleSheet.create({
   botonAgregar: { backgroundColor: '#28a745', padding: 12, borderRadius: 8, alignItems: 'center' },
   botonAgregarDeshabilitado: { backgroundColor: '#a0c9a8' },
   botonAgregarTexto: { color: '#fff', fontWeight: 'bold', fontSize: 16 },
-  // Filtros y lista
   filtrosContainer: { marginBottom: 10, maxHeight: 40 },
   filtroBoton: { paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20, backgroundColor: '#e0e0e0', marginRight: 10 },
   filtroBotonActivo: { backgroundColor: '#007AFF' },
